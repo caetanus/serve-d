@@ -36,6 +36,7 @@ import dsymbol.modulecache : ModuleCache;
 import workspaced.api;
 import workspaced.dparseext;
 import workspaced.helpers;
+import workspaced.visitors.stackescape : StackEscapeCheck;
 
 static immutable LocalImportCheckKEY = "dscanner.suspicious.local_imports";
 static immutable LongLineCheckKEY = "dscanner.style.long_line";
@@ -95,6 +96,11 @@ class DscannerComponent : ComponentWrapper
 					ret.finish(issues);
 					return;
 				}
+				// references to stack memory that outlive it (workspaced.visitors.stackescape)
+				auto stackEscapes = new StackEscapeCheck(BaseAnalyzerArguments(file, tokens, null));
+				stackEscapes.visit(m);
+				foreach (message; stackEscapes.messages)
+					results.insert(message);
 				foreach (Message msg; results)
 				{
 					DScannerIssue issue;
