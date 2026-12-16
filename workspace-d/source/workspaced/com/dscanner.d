@@ -37,6 +37,7 @@ import workspaced.api;
 import workspaced.dparseext;
 import workspaced.helpers;
 import workspaced.visitors.stackescape : StackEscapeCheck;
+import workspaced.visitors.safed : SafeDCheck;
 
 static immutable LocalImportCheckKEY = "dscanner.suspicious.local_imports";
 static immutable LongLineCheckKEY = "dscanner.style.long_line";
@@ -55,6 +56,15 @@ class DscannerComponent : ComponentWrapper
 			bool resolveRanges = true)
 	{
 		auto ret = new typeof(return);
+		// the Safe D profile: a `.safe-d` file at the project's root (workspaced.visitors.safed)
+		bool safeD;
+		if (refInstance !is null)
+		{
+			import std.file : exists;
+			import std.path : buildPath;
+
+			safeD = exists(buildPath(refInstance.cwd, ".safe-d"));
+		}
 		gthreads.create({
 			mixin(traceTask);
 			try
@@ -101,6 +111,13 @@ class DscannerComponent : ComponentWrapper
 				stackEscapes.visit(m);
 				foreach (message; stackEscapes.messages)
 					results.insert(message);
+				if (safeD)
+				{
+					auto safeDCheck = new SafeDCheck(BaseAnalyzerArguments(file, tokens, null));
+					safeDCheck.visit(m);
+					foreach (message; safeDCheck.messages)
+						results.insert(message);
+				}
 				foreach (Message msg; results)
 				{
 					DScannerIssue issue;
